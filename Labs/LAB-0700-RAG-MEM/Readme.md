@@ -68,6 +68,9 @@ El modelo `all-MiniLM-L6-v2` convierte cada texto en un vector numérico que pod
 modelo_embeddings = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
 ```
 
+> [!NOTE]
+> Ese modelo es mejor para Ingles. En Spanish se puede usar tambien sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
 ---
 
 ## 🔢 Paso 5: Generar embeddings de los documentos
@@ -78,7 +81,30 @@ embeddings = modelo_embeddings.encode(documentos)
 
 > ⚡ Cada documento ahora es un **vector numérico**. Esto nos permite medir qué tan similares son los documentos entre sí o respecto a una pregunta.
 
+* Si desearamos explorar lo que nos devolvio el metodo encode podemos hacerlo con el siguiente codigo
+```python
+print("Los embedings son de typo:")
+print(type(embeddings))
+
+print("Todos los documento los convertimos en una lista de embeddings:")
+print(embeddings)
+
+print("En total tenemos tantos embeddings como documentos:")
+print(len(embeddings))
+
+print("Si quiero ver el primer Embedding:")
+print(embeddings[0])
+
+print("Que es un array de numpy")
+print(type(embeddings[0]))
+
+print("Segun el modelo que elegimos cada embeding tiene la siguiente longitud")
+print(len(embeddings[0]))
+```
+
 ---
+
+
 
 ## 🔍 Paso 6: Recuperación de documentos relevantes
 
@@ -98,6 +124,14 @@ embedding_pregunta = modelo_embeddings.encode(pregunta)
 
 > 🧠 Ahora tenemos un vector que representa la semántica de la pregunta.
 
+* Podemos consultar el embedding de la pregunta
+
+```python
+pregunta = input("Que desea saber asi busco los docuemntos relacionados: ")
+
+embedding_pregunta = modelo_embeddings.encode(pregunta)
+```
+
 ### 6.3: Calcular similitud coseno
 
 ```python
@@ -113,6 +147,19 @@ top_resultados = torch.topk(similitudes, 1)
 ```
 
 > 🏆 `torch.topk` nos devuelve el índice del documento con mayor similitud.
+
+* Sino se puede usar argmax y queda mas claro
+
+```python
+print(similitudes)
+
+maximaSimilitud = max(similitudes)
+posicionMaximaSimilitud = torch.argmax(similitudes)
+
+print(f"La maxima similutud es {maximaSimilitud} correspondiente al documento {posicionMaximaSimilitud}")
+
+print(documentos[posicionMaximaSimilitud]);
+```
 
 ### 6.5: Construir y mostrar el contexto
 
