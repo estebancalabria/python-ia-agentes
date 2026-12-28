@@ -87,24 +87,10 @@ El SDK oficial de MCP para Python proporciona las clases necesarias para impleme
 Desde la terminal integrada de Visual Studio Code, ejecutá:
 
 ```bash
-pip install "mcp>=2,<3"
+pip install mcp
 ```
 
 Esperá a que finalice la instalación.
-
-### 2.1. Verificar la instalación
-
-Ejecutá:
-
-```bash
-pip show mcp
-```
-
-El comando mostrará información sobre el paquete instalado, incluyendo su versión.
-
-En este laboratorio utilizaremos la API del SDK MCP 2.x.
-
----
 
 ## Paso 3. Crear el servidor MCP
 
@@ -143,47 +129,6 @@ if __name__ == "__main__":
 
 Guardá el archivo.
 
-### 3.2. Comprender el código
-
-**Creación del servidor**
-
-```python
-server = MCPServer("DemoMCP")
-```
-
-`MCPServer` permite crear un servidor MCP utilizando una interfaz de alto nivel.
-
-El nombre `DemoMCP` identifica al servidor.
-
-**Registro de la herramienta**
-
-```python
-@server.tool()
-def sumar(a: int, b: int) -> int:
-    """Suma dos números enteros."""
-    return a + b
-```
-
-El decorador `@server.tool()` registra la función como herramienta MCP.
-
-El SDK utiliza la firma de la función y sus anotaciones de tipos para generar automáticamente el esquema de entrada.
-
-La descripción de la función también forma parte de la información que el servidor proporciona a los clientes.
-
-**Inicio del servidor**
-
-```python
-if __name__ == "__main__":
-    server.run(transport="stdio")
-```
-
-Esta instrucción inicia el servidor utilizando el transporte stdio.
-
-**Importante:** no necesitamos ejecutar manualmente `server.py` en una terminal.
-
-El cliente será responsable de iniciar el proceso cuando establezca la conexión.
-
----
 
 ## Paso 4. Crear el archivo de configuración
 
@@ -525,44 +470,6 @@ Este esquema permite conocer:
 
 El cliente obtiene esta información del servidor MCP, sin inspeccionar el código fuente de `server.py`.
 
----
-
-## Paso 8. Incorporar una nueva herramienta
-
-Vamos a comprobar que el cliente puede descubrir nuevas herramientas sin modificar su implementación.
-
-### 8.1. Modificar el servidor
-
-Abrí `server.py` y agregá una segunda herramienta después de la función `sumar` y antes del bloque que inicia el servidor.
-
-```python
-@server.tool()
-def multiplicar(a: int, b: int) -> int:
-    """Multiplica dos números enteros."""
-    return a * b
-```
-
-Guardá el archivo.
-
-### 8.2. Ejecutar nuevamente el cliente
-
-Desde la terminal integrada, ejecutá:
-
-```bash
-python client.py
-```
-
-### Resultado esperado
-
-El cliente descubrirá dos herramientas:
-
-```text
-Herramientas disponibles:
-- sumar: Suma dos números enteros.
-- multiplicar: Multiplica dos números enteros.
-```
-
-También mostrará los esquemas de entrada de ambas herramientas si realizaste la modificación del paso anterior.
 
 ### ¿Qué demostramos?
 
@@ -573,99 +480,6 @@ Al establecer la conexión y ejecutar `list_tools()`, obtiene las capacidades di
 Esto permite agregar nuevas herramientas al servidor sin modificar el código de descubrimiento del cliente.
 
 **Observación:** en este laboratorio el cliente todavía invoca explícitamente la herramienta `sumar`. El descubrimiento es dinámico, pero la selección de la herramienta que se ejecutará sigue estando definida en el código.
-
----
-
-## Paso 9. Invocar la nueva herramienta
-
-Ahora vamos a ejecutar la herramienta `multiplicar` desde el cliente.
-
-### 9.1. Modificar el cliente
-
-En `client.py`, localizá el siguiente fragmento:
-
-```python
-resultado = await session.call_tool(
-    "sumar",
-    arguments={"a": 10, "b": 20}
-)
-```
-
-Reemplazalo por:
-
-```python
-resultado = await session.call_tool(
-    "multiplicar",
-    arguments={"a": 10, "b": 20}
-)
-```
-
-Guardá el archivo.
-
-### 9.2. Ejecutar nuevamente
-
-Desde la terminal integrada, ejecutá:
-
-```bash
-python client.py
-```
-
-### Resultado esperado
-
-El cliente mostrará las herramientas disponibles y el resultado de la multiplicación:
-
-```text
-Resultado de la ejecución:
-200
-```
-
-### ¿Qué demostramos?
-
-El cliente puede utilizar una herramienta incorporada posteriormente al servidor.
-
-No fue necesario importar la función `multiplicar` ni modificar la configuración de conexión.
-
-Solamente cambiamos el nombre de la herramienta solicitada y sus argumentos.
-
----
-
-## Paso 10. Comprender la diferencia entre MCP y Tool Use
-
-Hasta este punto implementamos una comunicación entre un cliente y un servidor MCP.
-
-Sin embargo, todavía no utilizamos un modelo de inteligencia artificial.
-
-Es importante distinguir ambos conceptos.
-
-### MCP
-
-MCP proporciona un mecanismo estandarizado para:
-
-- Descubrir herramientas.
-- Consultar sus esquemas.
-- Invocarlas.
-- Obtener sus resultados.
-
-### Tool Use
-
-Tool Use permite que un modelo de inteligencia artificial solicite la utilización de herramientas para resolver una tarea.
-
-Por ejemplo, un usuario podría escribir:
-
-> ¿Cuánto es 10 multiplicado por 20?
-
-En una aplicación que combine Tool Use con MCP, el flujo podría ser:
-
-1. El cliente descubre las herramientas del servidor MCP.
-2. La aplicación proporciona las definiciones de las herramientas al modelo.
-3. El modelo selecciona `multiplicar` y genera los argumentos necesarios.
-4. La aplicación recibe la solicitud de ejecución.
-5. El cliente invoca `multiplicar` mediante MCP.
-6. El servidor ejecuta la operación y devuelve el resultado.
-7. La aplicación entrega el resultado al modelo.
-8. El modelo genera una respuesta para el usuario.
-
-**MCP no decide qué herramienta utilizar.** Esa decisión puede estar programada en el cliente o delegarse a un modelo mediante Tool Use.
 
 ---
 
