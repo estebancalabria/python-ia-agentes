@@ -1,209 +1,702 @@
-# Laboratorio: Creación y consumo de un servidor MCP con Python en Google Colab
+# Laboratorio: Creación y consumo de un servidor MCP con Python en Visual Studio Code
 
 ## Objetivo
 
-Crear un servidor MCP (Model Context Protocol) utilizando Python y Google Colab, exponer una herramienta y desarrollar un cliente capaz de descubrirla y ejecutarla.
+Crear un servidor MCP (Model Context Protocol) utilizando Python y Visual Studio Code, exponer herramientas y desarrollar un cliente independiente capaz de conectarse al servidor, descubrir sus herramientas e invocarlas.
 
-Al finalizar el laboratorio, habrás implementado una comunicación entre un cliente y un servidor MCP utilizando el SDK oficial de Python.
+Al finalizar el laboratorio, habrás implementado una comunicación entre un cliente y un servidor MCP mediante el transporte **stdio**, utilizando el SDK oficial de Python.
 
-## En este laboratorio aprenderá
+## En este laboratorio aprenderás
 
 - Comprender el propósito de Model Context Protocol (MCP).
 - Crear un servidor MCP utilizando Python.
 - Exponer funciones de Python como herramientas MCP.
-- Implementar un cliente MCP.
+- Implementar un cliente MCP independiente del servidor.
+- Configurar la conexión mediante un archivo JSON.
 - Descubrir las herramientas disponibles en un servidor.
 - Invocar herramientas mediante el protocolo MCP.
 - Interpretar las respuestas devueltas por el servidor.
+- Incorporar nuevas herramientas sin modificar el mecanismo de descubrimiento del cliente.
 
-## Pasos detallados
+## Requisitos previos
 
-### Paso 1. Abrir Google Colab
+Para realizar este laboratorio necesitás:
 
-Google Colab es un entorno que permite escribir y ejecutar código Python directamente desde el navegador, sin necesidad de instalar Python en el equipo.
+- Python 3.11 o superior.
+- Visual Studio Code.
+- Extensión Python para Visual Studio Code.
+- Conexión a Internet para instalar las dependencias.
 
-1. Abrí tu navegador web.
-2. Ingresá a [Google Colab](https://colab.research.google.com/).
-3. Iniciá sesión con tu cuenta de Google si es necesario.
-4. Seleccioná **Nuevo cuaderno**.
-5. Cambiá el nombre del cuaderno a `Laboratorio_MCP`.
+No se requiere una API Key ni acceso a un modelo de inteligencia artificial.
 
-El cuaderno está compuesto por celdas que permiten ejecutar código Python de manera independiente.
+## Arquitectura del laboratorio
 
-Para ejecutar una celda, presioná el botón ▶ ubicado a su izquierda o utilizá `Shift + Enter`.
+Utilizaremos cuatro archivos:
 
-### Paso 2. Instalar el SDK de MCP
+| Archivo | Responsabilidad |
+|---|---|
+| `server.py` | Implementar el servidor MCP y exponer las herramientas. |
+| `client.py` | Conectarse al servidor, descubrir herramientas e invocarlas. |
+| `mcp.json` | Definir cómo iniciar el servidor MCP. |
+| `requirements.txt` | Declarar las dependencias del proyecto. |
 
-Antes de crear el servidor, necesitamos instalar el SDK oficial de MCP para Python.
+El cliente no importará el código del servidor ni accederá directamente a sus funciones.
 
-En la primera celda del cuaderno, ingresá:
+En su lugar, leerá la configuración, iniciará el servidor como un proceso independiente y establecerá una comunicación mediante MCP.
 
-```python
-!pip install mcp
+El transporte utilizado será **stdio**, que permite intercambiar mensajes a través de la entrada y salida estándar de un proceso.
+
+---
+
+## Paso 1. Crear el proyecto en Visual Studio Code
+
+### 1.1. Crear el directorio del proyecto
+
+1. Abrí Visual Studio Code.
+2. Seleccioná **File > Open Folder**.
+3. Creá una carpeta llamada `laboratorio-mcp`.
+4. Abrí esa carpeta en Visual Studio Code.
+
+### 1.2. Crear los archivos
+
+Desde el explorador de archivos de Visual Studio Code, creá los siguientes archivos:
+
+```text
+laboratorio-mcp/
+├── server.py
+├── client.py
+├── mcp.json
+└── requirements.txt
 ```
 
-Ejecutá la celda y esperá a que finalice la instalación.
+Todos los archivos estarán ubicados en el mismo directorio.
 
-Esta biblioteca proporciona las herramientas necesarias para implementar servidores y clientes MCP.
+### 1.3. Abrir la terminal integrada
 
-### Paso 3. Crear el servidor MCP
+Seleccioná:
 
-MCP (Model Context Protocol) es un protocolo abierto que permite estandarizar la comunicación entre aplicaciones de inteligencia artificial y herramientas o fuentes de información externas.
+**Terminal > New Terminal**
 
-Un servidor MCP expone capacidades que pueden ser descubiertas y utilizadas por un cliente.
+Verificá que la terminal esté ubicada dentro del directorio `laboratorio-mcp`.
 
-En este ejercicio, crearemos un servidor llamado `ServidorDemo` que ofrecerá una herramienta para sumar dos números.
+---
+
+## Paso 2. Preparar el entorno de Python
+
+Para evitar conflictos con otras instalaciones de Python, utilizaremos un entorno virtual.
+
+### 2.1. Crear el entorno virtual
+
+Desde la terminal integrada de Visual Studio Code, ejecutá:
+
+```bash
+python -m venv .venv
+```
+
+Esto creará un entorno virtual dentro del proyecto.
+
+### 2.2. Activar el entorno virtual
+
+**Windows (PowerShell):**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+**Linux o macOS:**
+
+```bash
+source .venv/bin/activate
+```
+
+Una vez activado, la terminal debería mostrar el nombre del entorno virtual.
+
+### 2.3. Seleccionar el intérprete de Python
+
+En Visual Studio Code:
+
+1. Presioná `Ctrl + Shift + P`.
+2. Buscá **Python: Select Interpreter**.
+3. Seleccioná el intérprete correspondiente a `.venv`.
+
+De esta manera, Visual Studio Code utilizará el entorno virtual del proyecto.
+
+---
+
+## Paso 3. Instalar el SDK de MCP
+
+El SDK oficial de MCP para Python proporciona las clases necesarias para implementar servidores, clientes y mecanismos de comunicación MCP.
+
+### 3.1. Configurar las dependencias
+
+Abrí el archivo `requirements.txt` e ingresá:
+
+```text
+mcp>=1.0,<3
+```
+
+Guardá el archivo.
+
+### 3.2. Instalar las dependencias
+
+Desde la terminal integrada, ejecutá:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Esperá a que finalice la instalación.
+
+### 3.3. Verificar la instalación
+
+Ejecutá:
+
+```bash
+python -m pip show mcp
+```
+
+El comando mostrará información sobre el paquete instalado, incluyendo su versión.
+
+---
+
+## Paso 4. Crear el servidor MCP
+
+MCP es un protocolo abierto que permite estandarizar la comunicación entre aplicaciones de inteligencia artificial y herramientas o fuentes de información externas.
+
+Un servidor MCP puede exponer diferentes capacidades:
+
+- **Tools:** herramientas que permiten ejecutar operaciones.
+- **Resources:** recursos que proporcionan información.
+- **Prompts:** plantillas de mensajes que pueden utilizar las aplicaciones.
+
+En este laboratorio implementaremos inicialmente una herramienta llamada `sumar`, que recibirá dos números enteros y devolverá su suma.
+
+### 4.1. Implementar el servidor
+
+Abrí el archivo `server.py` e ingresá:
+
+```python
+from mcp.server.fastmcp import FastMCP
+
+# Crear el servidor MCP
+mcp = FastMCP("ServidorDemo")
+
+
+# Registrar una herramienta
+@mcp.tool()
+def sumar(a: int, b: int) -> int:
+    """Suma dos números enteros."""
+    return a + b
+
+
+# Iniciar el servidor mediante stdio
+if __name__ == "__main__":
+    mcp.run(transport="stdio")
+```
+
+Guardá el archivo.
+
+### 4.2. Comprender el código
 
 **Creación del servidor**
 
-Agregá una nueva celda e ingresá el siguiente código:
+```python
+mcp = FastMCP("ServidorDemo")
+```
+
+`FastMCP` permite crear un servidor MCP utilizando una interfaz de alto nivel.
+
+El nombre `ServidorDemo` identifica al servidor.
+
+**Registro de la herramienta**
 
 ```python
-from mcp.server import MCPServer
-
-mcp = MCPServer("ServidorDemo")
-
 @mcp.tool()
 def sumar(a: int, b: int) -> int:
-    """Suma dos números."""
+    """Suma dos números enteros."""
     return a + b
-
-print("Servidor MCP creado")
 ```
 
-Ejecutá la celda.
+El decorador `@mcp.tool()` registra la función como herramienta MCP.
 
-**Resultado esperado:**
+El SDK utiliza la firma de la función y sus anotaciones de tipos para generar automáticamente el esquema de entrada.
 
-```text
-Servidor MCP creado
-```
+La descripción de la función también forma parte de la información que el servidor proporciona a los clientes.
 
-**Explicación del código**
-
-- `MCPServer`: permite crear un servidor MCP.
-- `ServidorDemo`: identifica al servidor.
-- `@mcp.tool()`: registra una función de Python como herramienta MCP.
-- `sumar(a, b)`: recibe dos números enteros y devuelve su suma.
-- `"""Suma dos números."""`: proporciona una descripción que los clientes pueden consultar.
-
-**Importante:** en este paso hemos creado y configurado el servidor MCP, pero todavía no hemos ejecutado ninguna herramienta.
-
-### Paso 4. Conectar el cliente MCP y ejecutar la herramienta
-
-Un cliente MCP es una aplicación capaz de conectarse con un servidor MCP para descubrir y utilizar sus capacidades.
-
-En este laboratorio, el cliente realizará dos operaciones:
-
-1. Consultar las herramientas disponibles.
-2. Invocar la herramienta `sumar`.
-
-Agregá una nueva celda e ingresá:
+**Inicio del servidor**
 
 ```python
-from mcp import Client
+if __name__ == "__main__":
+    mcp.run(transport="stdio")
+```
 
-async with Client(mcp) as cliente:
+Esta instrucción inicia el servidor utilizando el transporte stdio.
 
-    # Descubrir herramientas
-    herramientas = await cliente.list_tools()
+**Importante:** no necesitamos ejecutar manualmente `server.py` en una terminal.
 
-    print("Herramientas disponibles:")
-    for herramienta in herramientas.tools:
-        print(f"- {herramienta.name}: {herramienta.description}")
+El cliente será responsable de iniciar el proceso cuando establezca la conexión.
 
-    # Invocar herramienta
-    resultado = await cliente.call_tool(
-        "sumar",
-        {"a": 10, "b": 20}
+---
+
+## Paso 5. Crear el archivo de configuración
+
+El cliente necesita conocer cómo iniciar el servidor MCP.
+
+Para evitar incluir esa información directamente en su código, utilizaremos un archivo de configuración JSON.
+
+### 5.1. Configurar el servidor
+
+Abrí el archivo `mcp.json` e ingresá:
+
+```json
+{
+  "servers": {
+    "ServidorDemo": {
+      "command": "python",
+      "args": ["server.py"]
+    }
+  }
+}
+```
+
+Guardá el archivo.
+
+### 5.2. Comprender la configuración
+
+El archivo contiene tres elementos importantes.
+
+**servers**
+
+Agrupa las configuraciones de los servidores MCP que el cliente puede utilizar.
+
+**ServidorDemo**
+
+Es el identificador que utilizaremos para seleccionar el servidor.
+
+**command y args**
+
+Definen el comando necesario para iniciar el servidor.
+
+En nuestro ejemplo, la configuración equivale a ejecutar:
+
+```bash
+python server.py
+```
+
+Cuando el cliente establezca la conexión, iniciará este comando como un proceso independiente.
+
+**Importante:** MCP no exige un formato universal de archivo de configuración. En este laboratorio utilizamos una estructura JSON sencilla que nuestro cliente interpretará.
+
+---
+
+## Paso 6. Crear el cliente MCP
+
+Ahora desarrollaremos un cliente que:
+
+1. Lea el archivo de configuración.
+2. Identifique cómo iniciar el servidor.
+3. Establezca una conexión mediante stdio.
+4. Descubra las herramientas disponibles.
+5. Invoque la herramienta `sumar`.
+6. Muestre el resultado.
+
+### 6.1. Implementar el cliente
+
+Abrí el archivo `client.py` e ingresá:
+
+```python
+import asyncio
+import json
+import sys
+
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+async def main():
+
+    # Leer la configuración
+    config = json.loads(
+        Path("mcp.json").read_text(encoding="utf-8")
     )
 
-    print("Resultado:", resultado.content[0].text)
+    servidor = config["servers"]["ServidorDemo"]
+
+    # Preparar los parámetros de conexión
+    server_params = StdioServerParameters(
+        command=(
+            sys.executable
+            if servidor["command"] == "python"
+            else servidor["command"]
+        ),
+        args=servidor["args"]
+    )
+
+    # Iniciar el servidor y establecer la conexión
+    async with stdio_client(server_params) as (read, write):
+
+        async with ClientSession(read, write) as session:
+
+            # Inicializar la sesión MCP
+            await session.initialize()
+
+            print("Conexión MCP establecida")
+
+            # Descubrir herramientas
+            herramientas = await session.list_tools()
+
+            print("\nHerramientas disponibles:")
+
+            for herramienta in herramientas.tools:
+                print(
+                    f"- {herramienta.name}: "
+                    f"{herramienta.description}"
+                )
+
+            # Invocar una herramienta
+            resultado = await session.call_tool(
+                "sumar",
+                arguments={"a": 10, "b": 20}
+            )
+
+            # Mostrar el resultado
+            print("\nResultado de la ejecución:")
+
+            for contenido in resultado.content:
+                if contenido.type == "text":
+                    print(contenido.text)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
-Ejecutá la celda.
+Guardá el archivo.
 
-**Resultado esperado:**
+### 6.2. Comprender el código
 
-```text
-Herramientas disponibles:
-- sumar: Suma dos números.
-Resultado: 30
-```
-
-### Paso 5. Comprender la comunicación entre cliente y servidor
-
-Analicemos las operaciones realizadas.
-
-**1. Conexión con el servidor**
+**Lectura de la configuración**
 
 ```python
-async with Client(mcp) as cliente:
+config = json.loads(
+    Path("mcp.json").read_text(encoding="utf-8")
+)
 ```
 
-Se establece una conexión entre el cliente y el servidor MCP creado anteriormente.
+El cliente obtiene la información necesaria para iniciar el servidor.
 
-En este laboratorio utilizamos una conexión en memoria, por lo que no necesitamos configurar direcciones de red ni puertos.
+No necesita importar `server.py` ni conocer cómo está implementada la función `sumar`.
 
-**2. Descubrimiento de herramientas**
+**Preparación de la conexión**
 
 ```python
-herramientas = await cliente.list_tools()
+server_params = StdioServerParameters(
+    command=(
+        sys.executable
+        if servidor["command"] == "python"
+        else servidor["command"]
+    ),
+    args=servidor["args"]
+)
+```
+
+`StdioServerParameters` define cómo iniciar el proceso del servidor.
+
+Utilizamos `sys.executable` para asegurarnos de que se emplee el mismo intérprete de Python que ejecuta el cliente.
+
+**Establecimiento de la conexión**
+
+```python
+async with stdio_client(server_params) as (read, write):
+```
+
+`stdio_client` inicia el proceso del servidor y establece los canales de comunicación.
+
+**Creación de la sesión**
+
+```python
+async with ClientSession(read, write) as session:
+    await session.initialize()
+```
+
+`ClientSession` administra la comunicación MCP.
+
+La llamada a `initialize()` realiza la inicialización de la sesión y el intercambio inicial de información entre cliente y servidor.
+
+**Descubrimiento de herramientas**
+
+```python
+herramientas = await session.list_tools()
 ```
 
 El cliente solicita al servidor la lista de herramientas disponibles.
 
-El servidor responde proporcionando información sobre cada herramienta, incluyendo:
+El servidor devuelve información como:
 
-- Nombre.
+- Nombre de la herramienta.
 - Descripción.
-- Parámetros de entrada.
-- Tipos de datos esperados.
+- Esquema de parámetros de entrada.
 
-Esto permite que el cliente conozca las capacidades del servidor sin necesidad de implementar directamente sus funciones.
-
-**3. Invocación de una herramienta**
+**Invocación de herramientas**
 
 ```python
-resultado = await cliente.call_tool(
+resultado = await session.call_tool(
     "sumar",
-    {"a": 10, "b": 20}
+    arguments={"a": 10, "b": 20}
 )
 ```
 
-El cliente solicita ejecutar la herramienta `sumar`, enviando los argumentos correspondientes.
+El cliente solicita la ejecución de `sumar`.
 
-El servidor procesa la solicitud, ejecuta la función y devuelve el resultado.
+El servidor recibe los argumentos, ejecuta la función y devuelve el resultado mediante MCP.
 
-**4. Obtención de la respuesta**
+---
 
-```python
-print("Resultado:", resultado.content[0].text)
+## Paso 7. Ejecutar el cliente
+
+Ahora ejecutaremos el cliente desde la terminal integrada de Visual Studio Code.
+
+Asegurate de que el entorno virtual esté activado y de que la terminal esté ubicada en el directorio del proyecto.
+
+Ejecutá:
+
+```bash
+python client.py
 ```
 
-El cliente accede al contenido de la respuesta y muestra el resultado obtenido.
+### Resultado esperado
 
-En nuestro ejemplo:
+```text
+Conexión MCP establecida
 
-**10 + 20 = 30**
+Herramientas disponibles:
+- sumar: Suma dos números enteros.
+
+Resultado de la ejecución:
+30
+```
+
+### ¿Qué ocurrió?
+
+Al ejecutar el cliente:
+
+1. Se leyó el archivo `mcp.json`.
+2. Se identificó el comando necesario para iniciar `server.py`.
+3. Se inició el servidor como un proceso independiente.
+4. Se estableció una conexión MCP mediante stdio.
+5. Se inicializó la sesión.
+6. Se consultaron las herramientas disponibles.
+7. Se invocó la herramienta `sumar`.
+8. Se recibió y mostró el resultado.
+
+**El cliente nunca importó la función `sumar` ni ejecutó directamente su código.**
+
+La comunicación se realizó mediante el protocolo MCP.
+
+---
+
+## Paso 8. Explorar el descubrimiento de herramientas
+
+Una de las características importantes de MCP es que permite descubrir las herramientas disponibles y conocer sus parámetros.
+
+Hasta ahora solamente mostramos el nombre y la descripción.
+
+Vamos a modificar el cliente para consultar también los esquemas de entrada.
+
+### 8.1. Modificar el cliente
+
+En `client.py`, buscá el siguiente fragmento:
+
+```python
+for herramienta in herramientas.tools:
+    print(
+        f"- {herramienta.name}: "
+        f"{herramienta.description}"
+    )
+```
+
+Reemplazalo por:
+
+```python
+for herramienta in herramientas.tools:
+
+    print(f"\nNombre: {herramienta.name}")
+    print(f"Descripción: {herramienta.description}")
+
+    print("Parámetros:")
+
+    print(
+        json.dumps(
+            herramienta.inputSchema,
+            indent=2,
+            ensure_ascii=False
+        )
+    )
+```
+
+Guardá los cambios y ejecutá nuevamente:
+
+```bash
+python client.py
+```
+
+### 8.2. Analizar el resultado
+
+El cliente mostrará un esquema JSON similar al siguiente:
+
+```json
+{
+  "properties": {
+    "a": {
+      "title": "A",
+      "type": "integer"
+    },
+    "b": {
+      "title": "B",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "a",
+    "b"
+  ],
+  "title": "sumarArguments",
+  "type": "object"
+}
+```
+
+La estructura exacta puede variar según la versión del SDK.
+
+Este esquema permite conocer:
+
+- Qué parámetros acepta la herramienta.
+- Qué tipos de datos espera.
+- Qué parámetros son obligatorios.
+
+El cliente obtiene esta información del servidor MCP, sin inspeccionar el código fuente de `server.py`.
+
+---
+
+## Paso 9. Incorporar una nueva herramienta
+
+Vamos a comprobar que el cliente puede descubrir nuevas herramientas sin modificar su implementación.
+
+### 9.1. Modificar el servidor
+
+Abrí `server.py` y agregá una segunda herramienta después de la función `sumar` y antes del bloque que inicia el servidor.
+
+```python
+@mcp.tool()
+def multiplicar(a: int, b: int) -> int:
+    """Multiplica dos números enteros."""
+    return a * b
+```
+
+Guardá el archivo.
+
+### 9.2. Ejecutar nuevamente el cliente
+
+Desde la terminal integrada, ejecutá:
+
+```bash
+python client.py
+```
+
+### Resultado esperado
+
+El cliente descubrirá dos herramientas:
+
+```text
+Herramientas disponibles:
+- sumar: Suma dos números enteros.
+- multiplicar: Multiplica dos números enteros.
+```
+
+También mostrará los esquemas de entrada de ambas herramientas si realizaste la modificación del paso anterior.
+
+### ¿Qué demostramos?
+
+El cliente no necesita conocer previamente todas las herramientas del servidor.
+
+Al establecer la conexión y ejecutar `list_tools()`, obtiene las capacidades disponibles.
+
+Esto permite agregar nuevas herramientas al servidor sin modificar el código de descubrimiento del cliente.
+
+**Observación:** en este laboratorio el cliente todavía invoca explícitamente la herramienta `sumar`. El descubrimiento es dinámico, pero la selección de la herramienta que se ejecutará sigue estando definida en el código.
+
+---
+
+## Paso 10. Comprender la diferencia entre MCP y Tool Use
+
+Hasta este punto implementamos una comunicación entre un cliente y un servidor MCP.
+
+Sin embargo, todavía no utilizamos un modelo de inteligencia artificial.
+
+Es importante distinguir ambos conceptos.
+
+### MCP
+
+MCP proporciona un mecanismo estandarizado para:
+
+- Descubrir herramientas.
+- Consultar sus esquemas.
+- Invocarlas.
+- Obtener sus resultados.
+
+### Tool Use
+
+Tool Use permite que un modelo de inteligencia artificial solicite la utilización de herramientas para resolver una tarea.
+
+Por ejemplo, un usuario podría escribir:
+
+> ¿Cuánto es 10 multiplicado por 20?
+
+En una aplicación que combine Tool Use con MCP, el flujo podría ser:
+
+1. El cliente descubre las herramientas del servidor MCP.
+2. La aplicación proporciona las definiciones de las herramientas al modelo.
+3. El modelo selecciona `multiplicar` y genera los argumentos necesarios.
+4. La aplicación recibe la solicitud de ejecución.
+5. El cliente invoca `multiplicar` mediante MCP.
+6. El servidor ejecuta la operación y devuelve el resultado.
+7. La aplicación entrega el resultado al modelo.
+8. El modelo genera una respuesta para el usuario.
+
+**MCP no decide qué herramienta utilizar.** Esa decisión puede estar programada en el cliente o delegarse a un modelo mediante Tool Use.
+
+---
 
 ## Conclusiones
 
-En este laboratorio implementamos un ejemplo funcional de comunicación mediante Model Context Protocol utilizando Python y Google Colab.
+En este laboratorio implementamos un servidor MCP y un cliente independiente utilizando Python y Visual Studio Code.
 
 Aprendimos que:
 
-- **El servidor MCP expone capacidades:** las funciones de Python pueden registrarse como herramientas mediante `@mcp.tool()`.
-- **El cliente descubre las herramientas:** utilizando `list_tools()`, puede conocer las capacidades disponibles y sus parámetros.
-- **El cliente invoca herramientas:** mediante `call_tool()`, puede solicitar su ejecución y recibir los resultados.
-- **MCP estandariza la interacción:** el cliente no necesita conocer la implementación interna de las funciones que ofrece el servidor.
+- **El servidor MCP expone capacidades:** las funciones Python pueden registrarse como herramientas mediante `@mcp.tool()`.
+- **El cliente se conecta al servidor:** utiliza parámetros de conexión para iniciar el proceso y comunicarse mediante stdio.
+- **El cliente descubre herramientas:** mediante `list_tools()` obtiene sus nombres, descripciones y esquemas.
+- **El cliente invoca herramientas:** mediante `call_tool()` solicita su ejecución y recibe los resultados.
+- **El servidor y el cliente están desacoplados:** el cliente no necesita importar ni conocer la implementación interna de las funciones.
+- **MCP estandariza la comunicación:** permite separar la implementación de las herramientas de las aplicaciones que las consumen.
 
 ### Consideración final
 
-En este laboratorio, el cliente y el servidor se ejecutan dentro del mismo entorno de Google Colab y se comunican mediante una conexión MCP en memoria.
+En este laboratorio, el cliente y el servidor se ejecutan en el mismo equipo, pero como procesos independientes.
 
-En escenarios reales, los servidores MCP también pueden ejecutarse como procesos independientes y comunicarse con clientes mediante transportes como **stdio** o **Streamable HTTP**.
+La comunicación se realiza mediante stdio.
 
-El mismo concepto permite integrar herramientas externas con aplicaciones y asistentes de inteligencia artificial, como GitHub Copilot.
+En otros escenarios, los servidores MCP pueden ejecutarse en equipos o servicios remotos y utilizar transportes como **Streamable HTTP**.
 
-**MCP no ejecuta inteligencia artificial por sí mismo. Su función es proporcionar un mecanismo estandarizado para que las aplicaciones puedan descubrir y utilizar herramientas y recursos externos.**
+El archivo `mcp.json` utilizado en este ejercicio permite separar la configuración de conexión de la lógica del cliente, aunque su estructura no forma parte de un formato obligatorio del protocolo MCP.
+
+**MCP no ejecuta inteligencia artificial por sí mismo. Su función es proporcionar un mecanismo estandarizado para que las aplicaciones descubran y utilicen herramientas y recursos externos.**
+
+---
+
+## Referencias
+
+- [SDK oficial de MCP para Python](https://github.com/modelcontextprotocol/python-sdk/tree/main)
+- https://modelcontextprotocol.io/
+- [Ejemplo oficial de cliente MCP mediante stdio](https://github.com/modelcontextprotocol/python-sdk/blob/main/examples/snippets/clients/stdio_client.py)
