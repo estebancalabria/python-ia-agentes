@@ -144,12 +144,11 @@ Abrí el archivo `mcp-config.json` e ingresá:
 {
   "servers": {
     "Filesystem": {
-      "command": "npx.cmd",
+      "command": "npx",
       "args": [
         "-y",
         "@modelcontextprotocol/server-filesystem",
-        "--read-only",
-        "C:\\Temp\\mcp-demo"
+        "C:\\Temp"
       ]
     }
   }
@@ -157,48 +156,6 @@ Abrí el archivo `mcp-config.json` e ingresá:
 ```
 
 Guardá el archivo.
-
-### 3.3. Comprender la configuración
-
-**servers**
-
-Agrupa las configuraciones de los servidores MCP que el cliente puede utilizar.
-
-**Filesystem**
-
-Es el identificador que utilizaremos para seleccionar el servidor.
-
-**command**
-
-```json
-"command": "npx.cmd"
-```
-
-Indica que el servidor se iniciará utilizando `npx`, mediante su ejecutable de Windows.
-
-**args**
-
-```json
-"args": [
-  "-y",
-  "@modelcontextprotocol/server-filesystem",
-  "--read-only",
-  "C:\\Temp\\mcp-demo"
-]
-```
-
-Los argumentos indican:
-
-- `-y`: permite que `npx` continúe sin solicitar confirmación para instalar el paquete.
-- `@modelcontextprotocol/server-filesystem`: identifica el servidor MCP que queremos ejecutar.
-- `--read-only`: habilita únicamente las herramientas de lectura y consulta.
-- `C:\\Temp\\mcp-demo`: indica el directorio al que el servidor puede acceder.
-
-Cuando el cliente establezca la conexión, `npx` iniciará el servidor MCP.
-
-Si el paquete todavía no se encuentra disponible localmente, `npx` podrá descargarlo desde npm.
-
-**Importante:** el servidor tendrá acceso al directorio autorizado, pero en este laboratorio solamente consultaremos las herramientas disponibles. No realizaremos operaciones sobre archivos.
 
 ---
 
